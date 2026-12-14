@@ -1,6 +1,10 @@
 """Operaciones básicas para gestionar una lista de tareas en memoria."""
 
+import csv
+from pathlib import Path
+
 _todos = []
+TODOS_FILE = Path(__file__).with_name("todos.csv")
 
 
 def add_one_task(title):
@@ -48,6 +52,43 @@ def delete_task(number_to_delete):
 
     deleted_title = _todos.pop(number - 1)
     print(f'Tarea eliminada: "{deleted_title}".')
+    return True
+
+
+def save_todos():
+    """Guarda cada tarea como una fila de una sola columna en todos.csv."""
+    try:
+        with open(TODOS_FILE, "w", newline="", encoding="utf-8") as csv_file:
+            writer = csv.writer(csv_file)
+            for title in _todos:
+                writer.writerow([title])
+    except (OSError, csv.Error, UnicodeError) as error:
+        print(f"Error al guardar las tareas: {error}")
+        return False
+
+    print("Tareas guardadas correctamente en todos.csv.")
+    return True
+
+
+def load_todos():
+    """Carga las tareas desde todos.csv, reemplazando la lista activa."""
+    loaded_todos = []
+    try:
+        with open(TODOS_FILE, "r", newline="", encoding="utf-8") as csv_file:
+            reader = csv.reader(csv_file)
+            for row in reader:
+                if len(row) != 1:
+                    raise csv.Error("cada fila debe contener un solo título")
+                loaded_todos.append(row[0])
+    except FileNotFoundError:
+        print("No se encontró todos.csv; las tareas actuales se mantienen.")
+        return False
+    except (OSError, csv.Error, UnicodeError) as error:
+        print(f"Error al cargar las tareas: {error}. Las tareas actuales se mantienen.")
+        return False
+
+    _todos[:] = loaded_todos
+    print("Tareas cargadas correctamente desde todos.csv.")
     return True
 
 

@@ -1,8 +1,11 @@
 """Pruebas unitarias de las operaciones básicas de la lista de tareas."""
 
 import contextlib
+import csv
 import io
+import tempfile
 import unittest
+from pathlib import Path
 
 import app
 
@@ -75,6 +78,94 @@ class TodoOperationsTests(unittest.TestCase):
         self.assertFalse(app.delete_task(1))
         self.assertEqual(app._todos, [])
         self.assertIn("fuera de rango", self.output.getvalue())
+
+
+class TodoPersistenceTests(unittest.TestCase):
+    def setUp(self):
+        app._todos.clear()
+        self.previous_file = app.TODOS_FILE
+        self.temp_dir = tempfile.TemporaryDirectory()
+        app.TODOS_FILE = Path(self.temp_dir.name) / "todos.csv"
+        self.output = io.StringIO()
+        self.redirect = contextlib.redirect_stdout(self.output)
+        self.redirect.__enter__()
+
+    def tearDown(self):
+        self.redirect.__exit__(None, None, None)
+        app._todos.clear()
+        app.TODOS_FILE = self.previous_file
+        self.temp_dir.cleanup()
+
+    def read_csv_rows(self):
+        with open(app.TODOS_FILE, "r", newline="", encoding="utf-8") as csv_file:
+            return list(csv.reader(csv_file))
+
+    def test_save_one_task(self):
+        app._todos.append("Recibir mercancía")
+        self.assertTrue(app.save_todos())
+        self.assertEqual(self.read_csv_rows(), [["Recibir mercancía"]])
+
+    def test_save_multiple_tasks_preserves_order(self):
+        app._todos.extend(["Preparar pedido", "Despachar pedido"])
+        self.assertTrue(app.save_todos())
+        self.assertEqual(
+            self.read_csv_rows(), [["Preparar pedido"], ["Despachar pedido"]]
+        )
+
+    def test_save_empty_list_creates_empty_csv(self):
+        self.assertTrue(app.save_todos())
+        self.assertTrue(app.TODOS_FILE.exists())
+        self.assertEqual(app.TODOS_FILE.read_bytes(), b"")
+
+    def test_save_overwrites_existing_csv_without_duplicates(self):
+        app.TODOS_FILE.write_text('"Anterior"\n', encoding="utf-8")
+        app._todos.extend(["Nuevo 1", "Nuevo 2"])
+        self.assertTrue(app.save_todos())
+        self.assertEqual(self.read_csv_rows(), [["Nuevo 1"], ["Nuevo 2"]])
+
+    def test_load_saved_tasks(self):
+        app._todos.extend(["Primera", "Segunda"])
+        app.save_todos()
+        app._todos.clear()
+        self.assertTrue(app.load_todos())
+        self.assertEqual(app._todos, ["Primera", "Segunda"])
+
+    def test_load_replaces_current_tasks(self):
+        app.TODOS_FILE.write_text('"Guardada"\n', encoding="utf-8")
+        app._todos.extend(["Actual", "Otra actual"])
+        self.assertTrue(app.load_todos())
+        self.assertEqual(app._todos, ["Guardada"])
+
+    def test_loading_twice_does_not_duplicate_tasks(self):
+        app._todos.extend(["Primera", "Segunda"])
+        app.save_todos()
+        app._todos.clear()
+        self.assertTrue(app.load_todos())
+        self.assertTrue(app.load_todos())
+        self.assertEqual(app._todos, ["Primera", "Segunda"])
+
+    def test_missing_file_keeps_application_running_and_tasks(self):
+        app._todos.append("Tarea en memoria")
+        self.assertFalse(app.load_todos())
+        self.assertEqual(app._todos, ["Tarea en memoria"])
+        self.assertIn("No se encontró", self.output.getvalue())
+
+    def test_special_characters_round_trip(self):
+        titles = ["Muelles: recepción, zona 2", 'Revisar "cajas"', "Envío: mañana"]
+        app._todos.extend(titles)
+        self.assertTrue(app.save_todos())
+        app._todos.clear()
+        self.assertTrue(app.load_todos())
+        self.assertEqual(app._todos, titles)
+        self.assertEqual(self.read_csv_rows(), [[title] for title in titles])
+
+    def test_full_add_save_clear_load_cycle(self):
+        app.add_one_task("Carga de café, lote 4")
+        app.add_one_task("Confirmar envío")
+        self.assertTrue(app.save_todos())
+        app._todos.clear()
+        self.assertTrue(app.load_todos())
+        self.assertEqual(app._todos, ["Carga de café, lote 4", "Confirmar envío"])
 
 
 if __name__ == "__main__":
