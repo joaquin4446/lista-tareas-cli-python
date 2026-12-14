@@ -6,6 +6,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import app
 
@@ -166,6 +167,109 @@ class TodoPersistenceTests(unittest.TestCase):
         app._todos.clear()
         self.assertTrue(app.load_todos())
         self.assertEqual(app._todos, ["Carga de café, lote 4", "Confirmar envío"])
+
+
+class TodoCliTests(unittest.TestCase):
+    def setUp(self):
+        app._todos.clear()
+        self.previous_file = app.TODOS_FILE
+        self.temp_dir = tempfile.TemporaryDirectory()
+        app.TODOS_FILE = Path(self.temp_dir.name) / "todos.csv"
+        self.output = io.StringIO()
+        self.redirect = contextlib.redirect_stdout(self.output)
+        self.redirect.__enter__()
+
+    def tearDown(self):
+        self.redirect.__exit__(None, None, None)
+        app._todos.clear()
+        app.TODOS_FILE = self.previous_file
+        self.temp_dir.cleanup()
+
+    def run_cli(self, inputs):
+        with patch("builtins.input", side_effect=inputs):
+            app.main()
+        return self.output.getvalue()
+
+    def test_menu_displays_six_options(self):
+        output = self.run_cli(["6"])
+        for option, label in (
+            ("1", "Agregar una nueva tarea"),
+            ("2", "Mostrar tareas pendientes"),
+            ("3", "Eliminar una tarea"),
+            ("4", "Guardar tareas en CSV"),
+            ("5", "Cargar tareas desde CSV"),
+            ("6", "Salir"),
+        ):
+            self.assertIn(f"{option}. {label}", output)
+
+    def test_add_task_from_cli(self):
+        self.run_cli(["1", "Revisar inventario", "6"])
+        self.assertEqual(app._todos, ["Revisar inventario"])
+        self.assertIn("Tarea agregada correctamente", self.output.getvalue())
+
+    def test_list_tasks_from_cli(self):
+        app._todos.extend(["Revisar inventario", "Preparar despacho"])
+        output = self.run_cli(["2", "6"])
+        self.assertIn("1. Revisar inventario", output)
+        self.assertIn("2. Preparar despacho", output)
+
+    def test_delete_task_from_cli(self):
+        app._todos.extend(["Revisar inventario", "Preparar despacho"])
+        self.run_cli(["3", "1", "6"])
+        self.assertEqual(app._todos, ["Preparar despacho"])
+        self.assertIn('Tarea eliminada: "Revisar inventario"', self.output.getvalue())
+
+    def test_rejects_invalid_menu_option_and_empty_input(self):
+        output = self.run_cli(["9", "", "6"])
+        self.assertGreaterEqual(output.count("Opción inválida"), 2)
+        self.assertEqual(app._todos, [])
+
+    def test_rejects_non_numeric_delete_position(self):
+        app._todos.extend(["No borrar", "Tarea dos"])
+        output = self.run_cli(["3", "abc", "6"])
+        self.assertIn("Posición inválida", output)
+        self.assertEqual(app._todos, ["No borrar", "Tarea dos"])
+
+    def test_save_tasks_from_menu(self):
+        app._todos.extend(["Primera", "Segunda"])
+        self.run_cli(["4", "6"])
+        with open(app.TODOS_FILE, "r", newline="", encoding="utf-8") as csv_file:
+            self.assertEqual(
+                list(csv.reader(csv_file)), [["Primera"], ["Segunda"]]
+            )
+        self.assertIn("guardadas correctamente", self.output.getvalue())
+
+    def test_load_tasks_from_menu(self):
+        app.TODOS_FILE.write_text('"Guardada"\n', encoding="utf-8")
+        app._todos.append("Temporal")
+        self.run_cli(["5", "6"])
+        self.assertEqual(app._todos, ["Guardada"])
+        self.assertIn("cargadas correctamente", self.output.getvalue())
+
+    def test_runs_multiple_operations_consecutively(self):
+        output = self.run_cli(
+            ["1", "Revisar inventario", "1", "Preparar despacho", "2", "3", "1", "2", "6"]
+        )
+        self.assertEqual(app._todos, ["Preparar despacho"])
+        self.assertIn("1. Revisar inventario", output)
+        self.assertIn("2. Preparar despacho", output)
+        self.assertIn("1. Preparar despacho", output)
+
+    def test_exit_displays_goodbye(self):
+        output = self.run_cli(["6"])
+        self.assertIn("¡Hasta luego!", output)
+        self.assertEqual(output.count("--- Lista de tareas ---"), 1)
+
+    def test_eof_exits_without_traceback(self):
+        with patch("builtins.input", side_effect=EOFError):
+            app.main()
+        output = self.output.getvalue()
+        self.assertIn("Fin de la entrada", output)
+
+    def test_keyboard_interrupt_exits_without_traceback(self):
+        with patch("builtins.input", side_effect=KeyboardInterrupt):
+            app.main()
+        self.assertIn("Interrupción recibida", self.output.getvalue())
 
 
 if __name__ == "__main__":

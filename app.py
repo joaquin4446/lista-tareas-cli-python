@@ -92,6 +92,49 @@ def load_todos():
     return True
 
 
+def main():
+    """Ejecuta el menú interactivo para gestionar las tareas."""
+    while True:
+        print("\n--- Lista de tareas ---")
+        print("1. Agregar una nueva tarea")
+        print("2. Mostrar tareas pendientes")
+        print("3. Eliminar una tarea")
+        print("4. Guardar tareas en CSV")
+        print("5. Cargar tareas desde CSV")
+        print("6. Salir")
+
+        try:
+            option = input("Selecciona una opción (1-6): ").strip()
+
+            if option == "1":
+                title = input("Escribe el título de la tarea: ")
+                add_one_task(title)
+            elif option == "2":
+                print_list()
+            elif option == "3":
+                number = input("Introduce el número de la tarea que deseas eliminar: ")
+                try:
+                    number_to_delete = int(number.strip())
+                except (ValueError, AttributeError):
+                    print("Posición inválida. Introduce un número entero.")
+                else:
+                    delete_task(number_to_delete)
+            elif option == "4":
+                save_todos()
+            elif option == "5":
+                load_todos()
+            elif option == "6":
+                print("¡Hasta luego!")
+                break
+            else:
+                print("Opción inválida. Selecciona un número del 1 al 6.")
+        except EOFError:
+            print("\nFin de la entrada. Saliendo del programa.")
+            break
+        except KeyboardInterrupt:
+            print("\nInterrupción recibida. Saliendo del programa.")
+            break
+
+
 if __name__ == "__main__":
-    print("Operaciones básicas disponibles; el menú CLI se implementará en una etapa posterior.")
-    print_list()
+    main()
