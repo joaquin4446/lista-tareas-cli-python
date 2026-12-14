@@ -1,6 +1,11 @@
 # Lista de tareas CLI en Python
 
-Aplicación de terminal de 4Geeks Academy para gestionar tareas de un equipo de logística. Permite agregar, listar y eliminar tareas, además de guardarlas y recuperarlas desde CSV.
+Proyecto académico de 4Geeks Academy para gestionar tareas pendientes de un equipo de logística desde la terminal. Permite agregar, listar y eliminar tareas, además de guardarlas y recuperarlas desde un archivo CSV.
+
+## Requisitos
+
+- Python 3.15 o superior.
+- Solo se utiliza la biblioteca estándar; no se requieren paquetes externos.
 
 ## Ejecutar la aplicación
 
@@ -17,7 +22,7 @@ El menú ofrece seis opciones:
 5. Cargar y reemplazar las tareas actuales con las guardadas.
 6. Salir sin guardar automáticamente.
 
-Las funciones `save_todos()` y `load_todos()` gestionan `todos.csv`, ubicado junto a `app.py`. El archivo usa UTF-8 y una columna sin encabezado (una tarea por fila); guardar reemplaza su contenido. Se crea al guardar por primera vez. Si falta al cargar o hay un error de lectura, las tareas en memoria se conservan.
+Las funciones `save_todos()` y `load_todos()` gestionan `todos.csv`, ubicado junto a `app.py`. El archivo usa UTF-8 y una columna sin encabezado (una tarea por fila); guardar reemplaza su contenido. Se crea al guardar por primera vez. Si falta al cargar o hay un error de lectura, las tareas en memoria se conservan. El archivo contiene datos locales y no debe subirse al repositorio.
 
 ### Ejemplo de sesión
 
@@ -43,4 +48,12 @@ Las pruebas automatizadas utilizan `unittest`, incluido en Python; no se requier
 python3 test.py
 ```
 
-El archivo `test.py` ejecuta las pruebas. El archivo `main.py` se conserva de la plantilla. La revisión final del proyecto queda pendiente.
+## Estructura del proyecto
+
+- `app.py`: funciones de tareas, persistencia CSV y menú interactivo.
+- `test.py`: pruebas unitarias y del menú con archivos temporales.
+- `README.md` y `README.es.md`: documentación en inglés y español.
+- `todos.csv`: datos locales creados por la aplicación al guardar.
+- `main.py`: archivo original conservado de la plantilla.
+
+El proyecto se presenta en el repositorio propio del estudiante para revisión académica.

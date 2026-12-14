@@ -1,6 +1,8 @@
 # Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.coverage
 
 # Virtual environments
 .venv/
@@ -8,6 +10,14 @@ venv/
 
 # Environment variables
 .env
+.env.*
+!.env.example
+
+# Local application data and temporary files
+todos.csv
+*.tmp
+*.temp
 
 # OS / editor
 .DS_Store
+.vscode/settings.json
